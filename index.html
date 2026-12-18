@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>Victor – पर्सनल AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050b14">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--bg:#050b14;--panel:#0b1626;--line:#173049;--text:#d8ecf7;--dim:#7d99ad;--cy:#4fd8ff;--am:#ffb347;--me:#10304a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;max-width:720px;margin-inline:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;letter-spacing:.08em}
+#st{font-size:13px;color:var(--dim)}
+.sp{flex:1}
+.tabs{display:flex;gap:4px}
+.tabs button,.ic{background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:6px 10px;font:inherit;font-size:14px;cursor:pointer}
+.tabs button.on{color:var(--cy);border-color:var(--cy)}
+.orb{width:52px;height:52px;border-radius:50%;flex:none;border:2px solid var(--cy);box-shadow:0 0 18px #4fd8ff55,inset 0 0 14px #4fd8ff55;background:radial-gradient(circle,#dffaff 0 14%,#4fd8ff 15% 30%,transparent 31%),conic-gradient(#4fd8ff33,#4fd8ff00 25%,#4fd8ff33 50%,#4fd8ff00 75%,#4fd8ff33)}
+.orb.listen{border-color:var(--am);box-shadow:0 0 26px #ffb347aa;animation:p 1s infinite alternate}
+.orb.think{animation:s 1.2s linear infinite}
+.orb.talk{animation:p .5s infinite alternate}
+@keyframes p{to{transform:scale(1.12)}}@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.orb{animation:none!important}}
+main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{align-self:flex-end;background:var(--me)}.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.empty{color:var(--dim);text-align:center;margin:auto;padding:20px}
+form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+input{flex:1;min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+input:focus,button:focus-visible{outline:2px solid var(--cy);outline-offset:1px}
+.mic,.go{width:46px;border-radius:10px;border:1px solid var(--cy);background:none;color:var(--cy);font-size:18px;cursor:pointer}
+.mic.on{background:var(--am);border-color:var(--am);color:#000}
+.go{background:var(--cy);color:#001018;font-weight:700}
+#set{display:none;flex:1;overflow-y:auto;padding:16px;flex-direction:column;gap:8px}
+label{font-size:13px;color:var(--dim);margin-top:6px}
+.row{display:flex;gap:8px}
+.note{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.note span{flex:1;overflow-wrap:anywhere}.note button{background:none;border:0;color:var(--dim);cursor:pointer}
+small{color:var(--dim)}
+a{color:var(--cy)}
+</style>
+</head>
+<body>
+<header>
+  <div class="orb" id="orb"></div>
+  <div><h1>VICTOR</h1><div id="st">तैयार</div></div>
+  <div class="sp"></div>
+  <button class="ic" id="spk" aria-label="आवाज़ में जवाब">🔊</button>
+  <button class="ic" id="lang" aria-label="बोलने की भाषा">हिं</button>
+  <div class="tabs"><button id="t1" class="on">चैट</button><button id="t2">सेटिंग</button></div>
+</header>
+<main id="chat"><div class="empty" id="empty">नमस्ते Boss! मैं Victor हूँ।<br>पहले <b>सेटिंग</b> में अपनी फ्री API Key डालिए।</div></main>
+<section id="set">
+  <label>आपका नाम</label><input id="name">
+  <label>Gemini API Key (फ्री)</label><input id="key" type="password" placeholder="AIza…" autocomplete="off">
+  <small><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> पर मुफ़्त बनाइए। Key सिर्फ़ आपके फोन में रहती है।</small>
+  <label>मॉडल का नाम</label><input id="model">
+  <small>अगर "model not found" दिखे तो AI Studio की लिस्ट से नया नाम डालिए।</small>
+  <label>याद रखने वाली बातें</label>
+  <div class="row"><input id="nin" placeholder="कोई बात लिखिए"><button class="go" id="nadd" type="button">+</button></div>
+  <div id="nl" style="display:flex;flex-direction:column;gap:8px"></div>
+  <button class="ic" id="clr" style="margin-top:12px">चैट साफ़ करें</button>
+</section>
+<form id="f">
+  <button class="mic" id="mic" type="button" aria-label="बोलिए" hidden>🎤</button>
+  <input id="in" placeholder="Victor से पूछिए…" autocomplete="off">
+  <button class="go" type="submit">➤</button>
+</form>
+<script>
+const $=id=>document.getElementById(id);
+const S={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let notes=S.get('v_notes',[]),uname=S.get('v_name','Boss'),key=S.get('v_key',''),model=S.get('v_model','gemini-2.5-flash'),
+    voiceOn=S.get('v_voice',true),lang=S.get('v_lang','hi-IN'),hist=S.get('v_hist',[]),busy=false;
+const orb=$('orb');
+const state=(c,t)=>{orb.className='orb '+c;$('st').textContent=t};
+// settings
+$('name').value=uname;$('key').value=key;$('model').value=model;
+$('name').oninput=e=>{uname=e.target.value.trim();S.set('v_name',uname)};
+$('key').oninput=e=>{key=e.target.value.trim();S.set('v_key',key)};
+$('model').oninput=e=>{model=e.target.value.trim();S.set('v_model',model)};
+function drawNotes(){const b=$('nl');b.textContent='';notes.forEach((n,i)=>{const d=document.createElement('div');d.className='note';
+  const s=document.createElement('span');s.textContent=n;const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','हटाएँ');
+  x.onclick=()=>{notes.splice(i,1);S.set('v_notes',notes);drawNotes()};d.append(s,x);b.append(d)})}
+$('nadd').onclick=()=>{const v=$('nin').value.trim();if(!v)return;notes.push(v);S.set('v_notes',notes);$('nin').value='';drawNotes()};
+$('nin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('nadd').click()}};
+drawNotes();
+function tab(c){$('chat').style.display=c?'flex':'none';$('f').style.display=c?'flex':'none';$('set').style.display=c?'none':'flex';$('t1').classList.toggle('on',c);$('t2').classList.toggle('on',!c)}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(0);
+$('clr').onclick=()=>{hist=[];S.set('v_hist',hist);$('chat').textContent='';tab(1)};
+// voice out
+const updS=()=>{$('spk').textContent=voiceOn?'🔊':'🔇'};updS();
+$('spk').onclick=()=>{voiceOn=!voiceOn;S.set('v_voice',voiceOn);updS();if(!voiceOn)speechSynthesis.cancel()};
+function speak(t){if(!voiceOn||!('speechSynthesis' in window))return;speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t.replace(/[*#_`]/g,''));u.lang=/[\u0900-\u097F]/.test(t)?'hi-IN':'en-IN';
+  u.onstart=()=>state('talk','बोल रहा हूँ…');u.onend=()=>state('','तैयार');speechSynthesis.speak(u)}
+// chat
+function add(r,t){const e=$('empty');if(e)e.remove();const d=document.createElement('div');d.className='m '+(r==='user'?'u':'a');d.textContent=t;$('chat').append(d);$('chat').scrollTop=1e9;return d}
+hist.forEach(m=>add(m.role,m.text));
+const sysText=()=>'You are Victor, a warm, witty, efficient personal AI assistant on the user\u2019s phone, like Jarvis from Iron Man. Address the user as '+(uname||'Boss')+'. Reply in the language the user writes in (Hindi, English or Hinglish). Keep replies short and spoken-friendly, 1 to 4 sentences unless asked for more. No markdown. '+(notes.length?'Things to remember about the user: '+notes.join(' | ')+'.':'');
+async function ask(text){
+  text=text.trim();if(!text||busy)return;
+  if(!key){add('a','पहले सेटिंग में अपनी Gemini API Key डालिए, Boss।');return}
+  busy=true;speechSynthesis.cancel();
+  add('user',text);hist.push({role:'user',text});
+  const b=add('a','…');state('think','सोच रहा हूँ…');
+  try{
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({systemInstruction:{parts:[{text:sysText()}]},
+        contents:hist.slice(-16).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]}))})});
+    const j=await r.json();
+    if(!r.ok)throw new Error(j.error&&j.error.message||r.status);
+    const out=(j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(''))||'जवाब खाली आया, फिर पूछिए।';
+    b.textContent=out;hist.push({role:'assistant',text:out});S.set('v_hist',hist.slice(-40));speak(out);state('','तैयार');
+  }catch(e){hist.pop();b.textContent='गड़बड़ हुई: '+(e.message||e)+'\nKey, मॉडल का नाम और इंटरनेट चेक कीजिए।';state('','तैयार')}
+  busy=false;
+}
+$('f').onsubmit=e=>{e.preventDefault();const v=$('in').value;$('in').value='';ask(v)};
+// voice in
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('lang').textContent=lang==='hi-IN'?'हिं':'EN';
+$('lang').onclick=()=>{lang=lang==='hi-IN'?'en-IN':'hi-IN';S.set('v_lang',lang);$('lang').textContent=lang==='hi-IN'?'हिं':'EN'};
+if(SR){
+  $('mic').hidden=false;const rec=new SR();rec.interimResults=true;let listening=false,final='';
+  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;final=t;$('in').value=t};
+  rec.onstart=()=>{listening=true;$('mic').classList.add('on');state('listen','सुन रहा हूँ…')};
+  rec.onend=()=>{listening=false;$('mic').classList.remove('on');const v=final.trim();final='';$('in').value='';if(v)ask(v);else if(!busy)state('','तैयार')};
+  rec.onerror=()=>{};
+  $('mic').onclick=()=>{if(listening){rec.stop()}else{speechSynthesis.cancel();rec.lang=lang;final='';try{rec.start()}catch(e){}}};
+}else{$('lang').hidden=true}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
