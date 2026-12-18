@@ -33,7 +33,7 @@ main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:
 form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 input{flex:1;min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
 input:focus,button:focus-visible{outline:2px solid var(--cy);outline-offset:1px}
-.mic,.go{width:46px;border-radius:10px;border:1px solid var(--cy);background:none;color:var(--cy);font-size:18px;cursor:pointer}
+.mic,.go{width:42px;border-radius:10px;border:1px solid var(--cy);background:none;color:var(--cy);font-size:18px;cursor:pointer}
 .mic.on{background:var(--am);border-color:var(--am);color:#000}
 .go{background:var(--cy);color:#001018;font-weight:700}
 #set{display:none;flex:1;overflow-y:auto;padding:16px;flex-direction:column;gap:8px}
@@ -42,6 +42,7 @@ label{font-size:13px;color:var(--dim);margin-top:6px}
 .note{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .note span{flex:1;overflow-wrap:anywhere}.note button{background:none;border:0;color:var(--dim);cursor:pointer}
 small{color:var(--dim)}
+select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
 .act{display:inline-block;margin-top:8px;padding:6px 12px;border:1px solid var(--cy);border-radius:8px;color:var(--cy);text-decoration:none}
 a{color:var(--cy)}
 </style>
@@ -65,6 +66,12 @@ a{color:var(--cy)}
   <label>याद रखने वाली बातें</label>
   <div class="row"><input id="nin" placeholder="कोई बात लिखिए"><button class="go" id="nadd" type="button">+</button></div>
   <div id="nl" style="display:flex;flex-direction:column;gap:8px"></div>
+  <label>Victor का मोड</label>
+  <select id="mode"><option value="normal">सामान्य</option><option value="teacher">टीचर</option><option value="coach">कोच</option><option value="english">English स्पीकिंग पार्टनर</option><option value="interview">इंटरव्यू प्रैक्टिस</option><option value="code">कोडिंग हेल्पर</option></select>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="srch" style="flex:none;width:auto"> इंटरनेट से ताज़ा जानकारी (खबर, मौसम, स्कोर)</label>
+  <label>काम की लिस्ट</label>
+  <div class="row"><input id="tin" placeholder="नया काम"><button class="go" id="tadd" type="button">+</button></div>
+  <div id="tl" style="display:flex;flex-direction:column;gap:8px"></div>
   <label>संपर्क (कॉल और WhatsApp के लिए)</label>
   <div class="row"><input id="cn" placeholder="नाम"><input id="cp" placeholder="नंबर" inputmode="tel"><button class="go" id="cadd" type="button">+</button></div>
   <div id="cl" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -72,10 +79,12 @@ a{color:var(--cy)}
 </section>
 <form id="f">
   <button class="mic" id="mic" type="button" aria-label="बोलिए" hidden>🎤</button>
+  <button class="mic" id="cam" type="button" aria-label="फोटो भेजें">📷</button><button class="mic" id="conv" type="button" aria-label="लगातार बातचीत">🔁</button><input type="file" id="file" accept="image/*" hidden>
   <input id="in" placeholder="Victor से पूछिए…" autocomplete="off">
   <button class="go" type="submit">➤</button>
 </form>
 <script>
+const REAL_TTS=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
 if(!window.speechSynthesis)window.speechSynthesis={cancel(){},speak(){}};
 if(!window.SpeechSynthesisUtterance)window.SpeechSynthesisUtterance=function(t){this.text=t};
 const $=id=>document.getElementById(id);
@@ -103,7 +112,7 @@ const updS=()=>{$('spk').textContent=voiceOn?'🔊':'🔇'};updS();
 $('spk').onclick=()=>{voiceOn=!voiceOn;S.set('v_voice',voiceOn);updS();if(!voiceOn)speechSynthesis.cancel()};
 function speak(t){if(!voiceOn||!('speechSynthesis' in window))return;speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(t.replace(/[*#_`]/g,''));u.lang=/[\u0900-\u097F]/.test(t)?'hi-IN':'en-IN';
-  u.onstart=()=>state('talk','बोल रहा हूँ…');u.onend=()=>state('','तैयार');speechSynthesis.speak(u)}
+  u.onstart=()=>state('talk','बोल रहा हूँ…');u.onend=()=>{state('','तैयार');if(conv)setTimeout(startMic,400)};speechSynthesis.speak(u)}
 // chat
 function add(r,t){const e=$('empty');if(e)e.remove();const d=document.createElement('div');d.className='m '+(r==='user'?'u':'a');d.textContent=t;$('chat').append(d);$('chat').scrollTop=1e9;return d}
 hist.forEach(m=>add(m.role,m.text));
@@ -111,10 +120,27 @@ let contacts=S.get('v_contacts',[]);
 function drawContacts(){const b=$('cl');b.textContent='';contacts.forEach((c,i)=>{const d=document.createElement('div');d.className='note';const t=document.createElement('span');t.textContent=c.n+' – '+c.p;const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','हटाएँ');x.onclick=()=>{contacts.splice(i,1);S.set('v_contacts',contacts);drawContacts()};d.append(t,x);b.append(d)})}
 $('cadd').onclick=()=>{const n=$('cn').value.trim(),p=$('cp').value.replace(/[^\d+]/g,'');if(!n||p.replace(/\D/g,'').length<7)return;contacts.push({n,p});S.set('v_contacts',contacts);$('cn').value='';$('cp').value='';drawContacts()};
 drawContacts();
-const sysText=()=>'You are Victor, a warm, witty personal AI assistant on the user\u2019s phone, like Jarvis from Iron Man. Address the user as '+(uname||'Boss')+'. Reply in the language the user writes in (Hindi, English or Hinglish), short and spoken-friendly, no markdown. '
-+'Output ONLY a JSON object: {"say":"what you speak","action":null or one action}. Actions: {"type":"youtube","q":"search text"}, {"type":"google","q":"search text"}, {"type":"maps","q":"place"}, {"type":"call","contact":"saved name or digits"}, {"type":"whatsapp","contact":"saved name or digits","text":"message"}, {"type":"note","text":"what to remember"}, {"type":"timer","seconds":number}. '
-+'Use an action only when the user clearly gives a command, otherwise action is null. For call or whatsapp the contact must be exactly one of the saved names or a phone number. If the person is not saved and no number was given, set action null and ask the user to add them in Settings. Write a whatsapp message in the user\u2019s own voice. '
+let startMic=()=>{},conv=false,pendImg=null,todos=S.get('v_todos',[]),mode=S.get('v_mode','normal'),search=S.get('v_search',true);
+function setConv(v){conv=v;$('conv').classList.toggle('on',v)}
+$('conv').onclick=()=>{setConv(!conv);if(conv)startMic()};
+$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;S.set('v_mode',mode)};
+$('srch').checked=search;$('srch').onchange=e=>{search=e.target.checked;S.set('v_search',search)};
+function drawTodos(){const b=$('tl');b.textContent='';todos.forEach((t,i)=>{const d=document.createElement('div');d.className='note';const k=document.createElement('button');k.textContent=t.d?'☑':'☐';k.onclick=()=>{t.d=!t.d;S.set('v_todos',todos);drawTodos()};const sp=document.createElement('span');sp.textContent=t.t;if(t.d)sp.style.textDecoration='line-through';const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','हटाएँ');x.onclick=()=>{todos.splice(i,1);S.set('v_todos',todos);drawTodos()};d.append(k,sp,x);b.append(d)})}
+$('tadd').onclick=()=>{const v=$('tin').value.trim();if(!v)return;todos.push({t:v,d:false});S.set('v_todos',todos);$('tin').value='';drawTodos()};
+drawTodos();
+function readImg(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1024/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8).split(',')[1])};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(f)})}
+function clearImg(){pendImg=null;$('cam').classList.remove('on');$('cam').textContent='📷'}
+$('cam').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{pendImg=await readImg(f);$('cam').classList.add('on');$('cam').textContent='✅'}catch(x){add('a','फोटो पढ़ नहीं पाया, दूसरी फोटो चुनिए।')}};
+const PERSONA={normal:'',teacher:'Act as a patient teacher: explain simply with a short example, then ask one quick question to check understanding. ',coach:'Act as a motivating life and fitness coach: practical, short and encouraging. ',english:'Act as a spoken English practice partner: always reply in simple English and, in one line, gently correct the user\u2019s mistakes. ',interview:'Act as an interviewer: ask one interview question at a time and give brief feedback on each answer. ',code:'Act as a coding helper: give short, clear and correct code help. '};
+const sysText=()=>'You are Victor, a warm, witty personal AI assistant on the user\u2019s phone, like Jarvis from Iron Man. Address the user as '+(uname||'Boss')+'. Reply in the language the user writes in (Hindi, English or Hinglish), short and spoken-friendly, no markdown. '+(PERSONA[mode]||'')
++'Now it is '+new Date().toLocaleString('en-IN',{dateStyle:'full',timeStyle:'short'})+'. '
++'Output ONLY a JSON object: {"say":"what you speak","action":null or one action,"remember":["optional short facts"]}. Actions: {"type":"youtube","q":"..."}, {"type":"google","q":"..."}, {"type":"maps","q":"place"}, {"type":"call","contact":"saved name or digits"}, {"type":"whatsapp","contact":"saved name or digits","text":"message"}, {"type":"note","text":"..."}, {"type":"todo_add","text":"task"}, {"type":"todo_done","text":"words of the task"}, {"type":"timer","seconds":number}. '
++'Use an action only when the user clearly gives a command, otherwise action is null. For call or whatsapp the contact must be exactly a saved name or a phone number; if not saved and no number given, set action null and ask them to add the contact in Settings. Write a whatsapp message in the user\u2019s own voice. '
++'Put a lasting personal fact or preference the user reveals (family, work, likes, goals) in remember as a short sentence. Never remember passwords, bank, card or ID details. '
++'If the user says good morning or asks for a briefing, give a short briefing: date, their pending tasks, relevant notes and one encouraging line. If a photo is attached, describe or answer about it. '
 +'Saved contacts: '+(contacts.length?contacts.map(c=>c.n).join(', '):'none')+'. '
++'Pending tasks: '+(todos.filter(t=>!t.d).map(t=>t.t).join(' | ')||'none')+'. '
 +(notes.length?'Things to remember about the user: '+notes.join(' | ')+'.':'');
 function num(c){c=String(c||'').toLowerCase();const f=contacts.find(x=>x.n.toLowerCase()===c)||contacts.find(x=>c&&x.n.toLowerCase().includes(c));const p=f?f.p:c.replace(/[^\d+]/g,'');return p.replace(/\D/g,'').length<7?null:p}
 function run(a,bub){
@@ -125,6 +151,8 @@ function run(a,bub){
   else if(a.type==='maps'){url='https://www.google.com/maps/search/?api=1&query='+q;label='🗺 Maps खोलें'}
   else if(a.type==='call'){const p=num(a.contact);if(!p){bub.textContent+='\n(सेटिंग में इनका नंबर जोड़िए)';return}url='tel:'+p;label='📞 कॉल करें'}
   else if(a.type==='whatsapp'){const p=num(a.contact);if(!p){bub.textContent+='\n(सेटिंग में इनका नंबर जोड़िए)';return}let d=p.replace(/\D/g,'');if(d.length===10)d='91'+d;url='https://wa.me/'+d+'?text='+encodeURIComponent(a.text||'');label='💬 WhatsApp खोलें (Send आप दबाएँगे)'}
+  else if(a.type==='todo_add'&&a.text){todos.push({t:String(a.text),d:false});S.set('v_todos',todos);drawTodos();return}
+  else if(a.type==='todo_done'&&a.text){const k=String(a.text).toLowerCase();const f=todos.find(x=>!x.d&&x.t.toLowerCase().includes(k));if(f){f.d=true;S.set('v_todos',todos);drawTodos()}return}
   else if(a.type==='note'&&a.text){notes.push(String(a.text));S.set('v_notes',notes);drawNotes();return}
   else if(a.type==='timer'&&a.seconds>0){const sec=Math.min(Number(a.seconds),86400);setTimeout(()=>{const m='⏰ टाइमर पूरा हुआ, Boss!';add('a',m);speak(m);try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}},sec*1000);return}
   else return;
@@ -132,25 +160,35 @@ function run(a,bub){
   bub.append(document.createElement('br'),l);$('chat').scrollTop=1e9;
   setTimeout(()=>{try{location.href=url}catch(e){}},1500);
 }
+function parseOut(raw){try{return JSON.parse(raw)}catch(e){}const m=raw.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(e){}}return null}
 async function ask(text){
-  text=text.trim();if(!text||busy)return;
+  text=text.trim();const img=pendImg;
+  if((!text&&!img)||busy)return;
   if(!key){add('a','पहले सेटिंग में अपनी Gemini API Key डालिए, Boss।');return}
-  busy=true;speechSynthesis.cancel();
-  add('user',text);hist.push({role:'user',text});
+  if(!text)text='इस फोटो में क्या है? बताइए।';
+  clearImg();busy=true;speechSynthesis.cancel();
+  const shown=(img?'📷 ':'')+text;
+  add('user',shown);hist.push({role:'user',text:shown});
   const b=add('a','…');state('think','सोच रहा हूँ…');
+  const contents=hist.slice(-16).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]}));
+  if(img)contents[contents.length-1].parts.push({inlineData:{mimeType:'image/jpeg',data:img}});
+  const call=async useS=>{const body={systemInstruction:{parts:[{text:sysText()}]},contents};
+    if(useS)body.tools=[{google_search:{}}];else body.generationConfig={responseMimeType:'application/json'};
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+    return{r,j:await r.json()}};
   try{
-    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
-      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({systemInstruction:{parts:[{text:sysText()}]},generationConfig:{responseMimeType:'application/json'},
-        contents:hist.slice(-16).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]}))})});
-    const j=await r.json();
+    let {r,j}=await call(search);
+    if(!r.ok&&search)({r,j}=await call(false));
     if(!r.ok)throw new Error(j.error&&j.error.message||r.status);
-    const raw=(j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(''))||'';
-    let say=raw||'जवाब खाली आया, फिर पूछिए।',act=null;
-    try{const o=JSON.parse(raw);say=o.say||'ठीक है।';act=o.action}catch(e){}
-    b.textContent=say;hist.push({role:'assistant',text:say});S.set('v_hist',hist.slice(-40));
-    state('','तैयार');speak(say);run(act,b);
-  }catch(e){hist.pop();b.textContent='गड़बड़ हुई: '+(e.message||e)+'\nKey, मॉडल का नाम और इंटरनेट चेक कीजिए।';state('','तैयार')}
+    const raw=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts.map(p=>p.text||'').join(''))||'';
+    const o=parseOut(raw);
+    const say=o?(o.say||'ठीक है।'):(raw||'जवाब खाली आया, फिर पूछिए।');
+    let extra='';
+    if(o&&Array.isArray(o.remember)){const nw=[];o.remember.forEach(x=>{x=String(x).trim();if(x&&x.length<150&&!notes.includes(x)){notes.push(x);nw.push(x)}});if(nw.length){notes=notes.slice(-50);S.set('v_notes',notes);drawNotes();extra='\n🧠 याद रखा: '+nw.join(', ')}}
+    b.textContent=say+extra;hist.push({role:'assistant',text:say});S.set('v_hist',hist.slice(-40));
+    state('','तैयार');speak(say);run(o?o.action:null,b);
+    if(conv&&(!voiceOn||!REAL_TTS))setTimeout(startMic,500);
+  }catch(e){hist.pop();setConv(false);b.textContent='गड़बड़ हुई: '+(e.message||e)+'\nKey, मॉडल का नाम और इंटरनेट चेक कीजिए।';state('','तैयार')}
   busy=false;
 }
 $('f').onsubmit=e=>{e.preventDefault();const v=$('in').value;$('in').value='';ask(v)};
@@ -163,9 +201,10 @@ if(SR){
   rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;final=t;$('in').value=t};
   rec.onstart=()=>{listening=true;$('mic').classList.add('on');state('listen','सुन रहा हूँ…')};
   rec.onend=()=>{listening=false;$('mic').classList.remove('on');const v=final.trim();final='';$('in').value='';if(v)ask(v);else if(!busy)state('','तैयार')};
-  rec.onerror=e=>{const m={'not-allowed':'माइक की अनुमति बंद है। Chrome में ऊपर पता-पट्टी के बाएँ आइकन से Permissions में Microphone को Allow कीजिए।','service-not-allowed':'इस ब्राउज़र में बोलकर लिखना बंद है। Chrome में खोलिए।','no-speech':'कुछ सुनाई नहीं दिया, फिर 🎤 दबाकर बोलिए।','network':'बोलकर लिखने के लिए इंटरनेट चाहिए।','audio-capture':'माइक नहीं मिला।','language-not-supported':'यह भाषा सपोर्ट नहीं है, हिं/EN बदलकर देखिए।'};if(e.error!=='aborted')add('a',m[e.error]||('माइक एरर: '+e.error))};
-  $('mic').onclick=()=>{if(listening){rec.stop()}else{speechSynthesis.cancel();rec.lang=lang;final='';state('listen','माइक चालू हो रहा है…');try{rec.start()}catch(e){add('a','माइक शुरू नहीं हुआ: '+(e.message||e));state('','तैयार')}}};
-}else{$('lang').hidden=true}
+  rec.onerror=e=>{setConv(false);const m={'not-allowed':'माइक की अनुमति बंद है। Chrome में ऊपर पता-पट्टी के बाएँ आइकन से Permissions में Microphone को Allow कीजिए।','service-not-allowed':'इस ब्राउज़र में बोलकर लिखना बंद है। Chrome में खोलिए।','no-speech':'कुछ सुनाई नहीं दिया, फिर 🎤 दबाकर बोलिए।','network':'बोलकर लिखने के लिए इंटरनेट चाहिए।','audio-capture':'माइक नहीं मिला।','language-not-supported':'यह भाषा सपोर्ट नहीं है, हिं/EN बदलकर देखिए।'};if(e.error!=='aborted')add('a',m[e.error]||('माइक एरर: '+e.error))};
+  startMic=()=>{if(listening||busy)return;speechSynthesis.cancel();rec.lang=lang;final='';state('listen','माइक चालू हो रहा है…');try{rec.start()}catch(e){setConv(false);add('a','माइक शुरू नहीं हुआ: '+(e.message||e));state('','तैयार')}};
+  $('mic').onclick=()=>{if(listening){setConv(false);rec.stop()}else startMic()};
+}else{$('lang').hidden=true;$('conv').hidden=true}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
