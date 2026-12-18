@@ -13,14 +13,14 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;max-width:720px;margin-inline:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
-h1{font-size:18px;margin:0;letter-spacing:.08em}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+h1{font-size:16px;margin:0;letter-spacing:.04em}
 #st{font-size:13px;color:var(--dim)}
 .sp{flex:1}
 .tabs{display:flex;gap:4px}
-.tabs button,.ic{background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:6px 10px;font:inherit;font-size:14px;cursor:pointer}
+.tabs button,.ic{background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;cursor:pointer}
 .tabs button.on{color:var(--cy);border-color:var(--cy)}
-.orb{width:52px;height:52px;border-radius:50%;flex:none;border:2px solid var(--cy);box-shadow:0 0 18px #4fd8ff55,inset 0 0 14px #4fd8ff55;background:radial-gradient(circle,#dffaff 0 14%,#4fd8ff 15% 30%,transparent 31%),conic-gradient(#4fd8ff33,#4fd8ff00 25%,#4fd8ff33 50%,#4fd8ff00 75%,#4fd8ff33)}
+.orb{width:44px;height:44px;border-radius:50%;flex:none;border:2px solid var(--cy);box-shadow:0 0 18px #4fd8ff55,inset 0 0 14px #4fd8ff55;background:radial-gradient(circle,#dffaff 0 14%,#4fd8ff 15% 30%,transparent 31%),conic-gradient(#4fd8ff33,#4fd8ff00 25%,#4fd8ff33 50%,#4fd8ff00 75%,#4fd8ff33)}
 .orb.listen{border-color:var(--am);box-shadow:0 0 26px #ffb347aa;animation:p 1s infinite alternate}
 .orb.think{animation:s 1.2s linear infinite}
 .orb.talk{animation:p .5s infinite alternate}
@@ -42,6 +42,7 @@ label{font-size:13px;color:var(--dim);margin-top:6px}
 .note{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .note span{flex:1;overflow-wrap:anywhere}.note button{background:none;border:0;color:var(--dim);cursor:pointer}
 small{color:var(--dim)}
+.act{display:inline-block;margin-top:8px;padding:6px 12px;border:1px solid var(--cy);border-radius:8px;color:var(--cy);text-decoration:none}
 a{color:var(--cy)}
 </style>
 </head>
@@ -64,6 +65,9 @@ a{color:var(--cy)}
   <label>याद रखने वाली बातें</label>
   <div class="row"><input id="nin" placeholder="कोई बात लिखिए"><button class="go" id="nadd" type="button">+</button></div>
   <div id="nl" style="display:flex;flex-direction:column;gap:8px"></div>
+  <label>संपर्क (कॉल और WhatsApp के लिए)</label>
+  <div class="row"><input id="cn" placeholder="नाम"><input id="cp" placeholder="नंबर" inputmode="tel"><button class="go" id="cadd" type="button">+</button></div>
+  <div id="cl" style="display:flex;flex-direction:column;gap:8px"></div>
   <button class="ic" id="clr" style="margin-top:12px">चैट साफ़ करें</button>
 </section>
 <form id="f">
@@ -101,7 +105,31 @@ function speak(t){if(!voiceOn||!('speechSynthesis' in window))return;speechSynth
 // chat
 function add(r,t){const e=$('empty');if(e)e.remove();const d=document.createElement('div');d.className='m '+(r==='user'?'u':'a');d.textContent=t;$('chat').append(d);$('chat').scrollTop=1e9;return d}
 hist.forEach(m=>add(m.role,m.text));
-const sysText=()=>'You are Victor, a warm, witty, efficient personal AI assistant on the user\u2019s phone, like Jarvis from Iron Man. Address the user as '+(uname||'Boss')+'. Reply in the language the user writes in (Hindi, English or Hinglish). Keep replies short and spoken-friendly, 1 to 4 sentences unless asked for more. No markdown. '+(notes.length?'Things to remember about the user: '+notes.join(' | ')+'.':'');
+let contacts=S.get('v_contacts',[]);
+function drawContacts(){const b=$('cl');b.textContent='';contacts.forEach((c,i)=>{const d=document.createElement('div');d.className='note';const t=document.createElement('span');t.textContent=c.n+' – '+c.p;const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','हटाएँ');x.onclick=()=>{contacts.splice(i,1);S.set('v_contacts',contacts);drawContacts()};d.append(t,x);b.append(d)})}
+$('cadd').onclick=()=>{const n=$('cn').value.trim(),p=$('cp').value.replace(/[^\d+]/g,'');if(!n||p.replace(/\D/g,'').length<7)return;contacts.push({n,p});S.set('v_contacts',contacts);$('cn').value='';$('cp').value='';drawContacts()};
+drawContacts();
+const sysText=()=>'You are Victor, a warm, witty personal AI assistant on the user\u2019s phone, like Jarvis from Iron Man. Address the user as '+(uname||'Boss')+'. Reply in the language the user writes in (Hindi, English or Hinglish), short and spoken-friendly, no markdown. '
++'Output ONLY a JSON object: {"say":"what you speak","action":null or one action}. Actions: {"type":"youtube","q":"search text"}, {"type":"google","q":"search text"}, {"type":"maps","q":"place"}, {"type":"call","contact":"saved name or digits"}, {"type":"whatsapp","contact":"saved name or digits","text":"message"}, {"type":"note","text":"what to remember"}, {"type":"timer","seconds":number}. '
++'Use an action only when the user clearly gives a command, otherwise action is null. For call or whatsapp the contact must be exactly one of the saved names or a phone number. If the person is not saved and no number was given, set action null and ask the user to add them in Settings. Write a whatsapp message in the user\u2019s own voice. '
++'Saved contacts: '+(contacts.length?contacts.map(c=>c.n).join(', '):'none')+'. '
++(notes.length?'Things to remember about the user: '+notes.join(' | ')+'.':'');
+function num(c){c=String(c||'').toLowerCase();const f=contacts.find(x=>x.n.toLowerCase()===c)||contacts.find(x=>c&&x.n.toLowerCase().includes(c));const p=f?f.p:c.replace(/[^\d+]/g,'');return p.replace(/\D/g,'').length<7?null:p}
+function run(a,bub){
+  if(!a||!a.type)return;
+  const q=encodeURIComponent(a.q||'');let url='',label='';
+  if(a.type==='youtube'){url='https://www.youtube.com/results?search_query='+q;label='▶ YouTube खोलें'}
+  else if(a.type==='google'){url='https://www.google.com/search?q='+q;label='🔎 Google खोलें'}
+  else if(a.type==='maps'){url='https://www.google.com/maps/search/?api=1&query='+q;label='🗺 Maps खोलें'}
+  else if(a.type==='call'){const p=num(a.contact);if(!p){bub.textContent+='\n(सेटिंग में इनका नंबर जोड़िए)';return}url='tel:'+p;label='📞 कॉल करें'}
+  else if(a.type==='whatsapp'){const p=num(a.contact);if(!p){bub.textContent+='\n(सेटिंग में इनका नंबर जोड़िए)';return}let d=p.replace(/\D/g,'');if(d.length===10)d='91'+d;url='https://wa.me/'+d+'?text='+encodeURIComponent(a.text||'');label='💬 WhatsApp खोलें (Send आप दबाएँगे)'}
+  else if(a.type==='note'&&a.text){notes.push(String(a.text));S.set('v_notes',notes);drawNotes();return}
+  else if(a.type==='timer'&&a.seconds>0){const sec=Math.min(Number(a.seconds),86400);setTimeout(()=>{const m='⏰ टाइमर पूरा हुआ, Boss!';add('a',m);speak(m);try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}},sec*1000);return}
+  else return;
+  const l=document.createElement('a');l.href=url;l.textContent=label;l.className='act';if(url.startsWith('http')){l.target='_blank';l.rel='noopener'}
+  bub.append(document.createElement('br'),l);$('chat').scrollTop=1e9;
+  setTimeout(()=>{try{location.href=url}catch(e){}},1500);
+}
 async function ask(text){
   text=text.trim();if(!text||busy)return;
   if(!key){add('a','पहले सेटिंग में अपनी Gemini API Key डालिए, Boss।');return}
@@ -111,12 +139,15 @@ async function ask(text){
   try{
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
       method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({systemInstruction:{parts:[{text:sysText()}]},
+      body:JSON.stringify({systemInstruction:{parts:[{text:sysText()}]},generationConfig:{responseMimeType:'application/json'},
         contents:hist.slice(-16).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]}))})});
     const j=await r.json();
     if(!r.ok)throw new Error(j.error&&j.error.message||r.status);
-    const out=(j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(''))||'जवाब खाली आया, फिर पूछिए।';
-    b.textContent=out;hist.push({role:'assistant',text:out});S.set('v_hist',hist.slice(-40));speak(out);state('','तैयार');
+    const raw=(j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(''))||'';
+    let say=raw||'जवाब खाली आया, फिर पूछिए।',act=null;
+    try{const o=JSON.parse(raw);say=o.say||'ठीक है।';act=o.action}catch(e){}
+    b.textContent=say;hist.push({role:'assistant',text:say});S.set('v_hist',hist.slice(-40));
+    state('','तैयार');speak(say);run(act,b);
   }catch(e){hist.pop();b.textContent='गड़बड़ हुई: '+(e.message||e)+'\nKey, मॉडल का नाम और इंटरनेट चेक कीजिए।';state('','तैयार')}
   busy=false;
 }
