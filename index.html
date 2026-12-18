@@ -76,6 +76,8 @@ a{color:var(--cy)}
   <button class="go" type="submit">➤</button>
 </form>
 <script>
+if(!window.speechSynthesis)window.speechSynthesis={cancel(){},speak(){}};
+if(!window.SpeechSynthesisUtterance)window.SpeechSynthesisUtterance=function(t){this.text=t};
 const $=id=>document.getElementById(id);
 const S={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let notes=S.get('v_notes',[]),uname=S.get('v_name','Boss'),key=S.get('v_key',''),model=S.get('v_model','gemini-2.5-flash'),
@@ -161,8 +163,8 @@ if(SR){
   rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;final=t;$('in').value=t};
   rec.onstart=()=>{listening=true;$('mic').classList.add('on');state('listen','सुन रहा हूँ…')};
   rec.onend=()=>{listening=false;$('mic').classList.remove('on');const v=final.trim();final='';$('in').value='';if(v)ask(v);else if(!busy)state('','तैयार')};
-  rec.onerror=()=>{};
-  $('mic').onclick=()=>{if(listening){rec.stop()}else{speechSynthesis.cancel();rec.lang=lang;final='';try{rec.start()}catch(e){}}};
+  rec.onerror=e=>{const m={'not-allowed':'माइक की अनुमति बंद है। Chrome में ऊपर पता-पट्टी के बाएँ आइकन से Permissions में Microphone को Allow कीजिए।','service-not-allowed':'इस ब्राउज़र में बोलकर लिखना बंद है। Chrome में खोलिए।','no-speech':'कुछ सुनाई नहीं दिया, फिर 🎤 दबाकर बोलिए।','network':'बोलकर लिखने के लिए इंटरनेट चाहिए।','audio-capture':'माइक नहीं मिला।','language-not-supported':'यह भाषा सपोर्ट नहीं है, हिं/EN बदलकर देखिए।'};if(e.error!=='aborted')add('a',m[e.error]||('माइक एरर: '+e.error))};
+  $('mic').onclick=()=>{if(listening){rec.stop()}else{speechSynthesis.cancel();rec.lang=lang;final='';state('listen','माइक चालू हो रहा है…');try{rec.start()}catch(e){add('a','माइक शुरू नहीं हुआ: '+(e.message||e));state('','तैयार')}}};
 }else{$('lang').hidden=true}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
