@@ -64,6 +64,7 @@ a{color:var(--cy)}
   <small><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> पर मुफ़्त बनाइए। Key सिर्फ़ आपके फोन में रहती है।</small>
   <label>मॉडल का नाम</label><input id="model">
   <small>अगर "model not found" दिखे तो AI Studio की लिस्ट से नया नाम डालिए।</small>
+  <label>बैकअप मॉडल (मुख्य की सीमा खत्म हो तो)</label><input id="bmodel">
   <label>याद रखने वाली बातें</label>
   <div class="row"><input id="nin" placeholder="कोई बात लिखिए"><button class="go" id="nadd" type="button">+</button></div>
   <div id="nl" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -129,7 +130,7 @@ $('cpick').onclick=async()=>{try{const r=await navigator.contacts.select(['name'
 let startMic=()=>{},conv=false,pendImg=null,todos=S.get('v_todos',[]),mode=S.get('v_mode','normal'),search=S.get('v_search',true);
 function setConv(v){conv=v;$('conv').classList.toggle('on',v)}
 $('conv').onclick=()=>{setConv(!conv);if(conv)startMic()};
-$('rate').value=S.get('v_rate',1);$('rate').oninput=e=>S.set('v_rate',parseFloat(e.target.value));$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;S.set('v_mode',mode)};
+$('rate').value=S.get('v_rate',1);$('rate').oninput=e=>S.set('v_rate',parseFloat(e.target.value));let bmodel=S.get('v_bmodel','gemini-3.5-flash-lite');$('bmodel').value=bmodel;$('bmodel').oninput=e=>{bmodel=e.target.value.trim();S.set('v_bmodel',bmodel)};$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;S.set('v_mode',mode)};
 $('srch').checked=search;$('srch').onchange=e=>{search=e.target.checked;S.set('v_search',search)};
 function drawTodos(){const b=$('tl');b.textContent='';todos.forEach((t,i)=>{const d=document.createElement('div');d.className='note';const k=document.createElement('button');k.textContent=t.d?'☑':'☐';k.onclick=()=>{t.d=!t.d;S.set('v_todos',todos);drawTodos()};const sp=document.createElement('span');sp.textContent=t.t;if(t.d)sp.style.textDecoration='line-through';const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','हटाएँ');x.onclick=()=>{todos.splice(i,1);S.set('v_todos',todos);drawTodos()};d.append(k,sp,x);b.append(d)})}
 $('tadd').onclick=()=>{const v=$('tin').value.trim();if(!v)return;todos.push({t:v,d:false});S.set('v_todos',todos);$('tin').value='';drawTodos()};
@@ -172,6 +173,16 @@ function run(a,bub){
 function parseOut(raw){try{return JSON.parse(raw)}catch(e){}const m=raw.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(e){}}return null}
 function sayPart(acc){const m=acc.match(/"say"\s*:\s*"/);if(!m)return acc.includes('{')?null:acc;let i=m.index+m[0].length,o='';while(i<acc.length){const c=acc[i];if(c==='\\'){const n=acc[i+1];if(n===undefined)break;if(n==='u'){const h=acc.slice(i+2,i+6);if(h.length<4)break;o+=String.fromCharCode(parseInt(h,16));i+=6;continue}o+=n==='n'?'\n':n==='t'?'\t':n;i+=2;continue}if(c==='"')return o;o+=c;i++}return o}
 const NEEDS=/आज|अभी|ताज़ा|ताजा|खबर|न्यूज|मौसम|स्कोर|भाव|कीमत|रेट|लाइव|कौन जीता|latest|today|news|weather|score|price|current|live|result/i;
+const ALIAS={instagram:['instagram','insta','इंस्टाग्राम','इंस्टा'],youtube:['youtube','यूट्यूब'],whatsapp:['whatsapp','व्हाट्सएप','वॉट्सऐप','व्हाट्सऐप','वाट्सएप','वॉट्सएप'],facebook:['facebook','फेसबुक'],telegram:['telegram','टेलीग्राम'],spotify:['spotify','स्पॉटिफाई'],snapchat:['snapchat','स्नैपचैट'],gmail:['gmail','जीमेल'],maps:['maps','google maps','मैप्स','गूगल मैप्स'],bgmi:['bgmi','बीजीएमआई'],netflix:['netflix','नेटफ्लिक्स'],amazon:['amazon','अमेज़न','अमेजन'],flipkart:['flipkart','फ्लिपकार्ट'],linkedin:['linkedin','लिंक्डइन'],x:['twitter','ट्विटर']};
+function localCmd(t){
+  t=t.trim().replace(/[।.!?]+$/,'');const l=t.toLowerCase();
+  let m=l.match(/^(?:open|ओपन|खोलो)\s+(.+)$/)||l.match(/^(.+?)\s+(?:open|ओपन|खोलो|खोलिए|खोलिये|खोल दो|चालू करो|चलाओ|ओपन करो|open करो)$/);
+  if(m){const n=m[1].trim().replace(/\s*(ऐप|app)$/,'');for(const k in ALIAS)if(ALIAS[k].includes(n))return{say:'ठीक है, '+k+' खोल रहा हूँ।',action:{type:'app',name:k}}}
+  const tm=l.match(/(\d+)\s*(मिनट|minutes?|mins?|सेकंड|seconds?|secs?|घंटे|घंटा|hours?)/);
+  if(tm&&/टाइमर|timer/.test(l)){const n=+tm[1],u=tm[2];const sec=/मिनट|min/.test(u)?n*60:/सेकंड|sec/.test(u)?n:n*3600;return{say:'ठीक है, '+n+' '+u+' का टाइमर लगा दिया।',action:{type:'timer',seconds:sec}}}
+  m=l.match(/^(?:youtube|यूट्यूब)\s*(?:पर|पे|on)?\s+(.+?)\s*(?:चलाओ|खोजो|सर्च करो|search|play|लगाओ|दिखाओ)$/);
+  if(m)return{say:'ठीक है, YouTube पर खोज रहा हूँ।',action:{type:'youtube',q:m[1]}};
+  return null}
 async function ask(text){
   text=text.trim();const img=pendImg;
   if((!text&&!img)||busy)return;
@@ -180,16 +191,18 @@ async function ask(text){
   clearImg();busy=true;speechSynthesis.cancel();ttsN=0;
   const shown=(img?'📷 ':'')+text;
   add('user',shown);hist.push({role:'user',text:shown});
+  const lc=img?null:localCmd(text);
+  if(lc){const b2=add('a',lc.say);hist.push({role:'assistant',text:lc.say});S.set('v_hist',hist.slice(-40));speak(lc.say);run(lc.action,b2);busy=false;if(conv&&(!voiceOn||!REAL_TTS))setTimeout(startMic,600);return}
   const b=add('a','…');state('think','सोच रहा हूँ…');
   const contents=hist.slice(-12).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]}));
   if(img)contents[contents.length-1].parts.push({inlineData:{mimeType:'image/jpeg',data:img}});
   const needS=search&&NEEDS.test(text);
-  const call=useS=>{const body={systemInstruction:{parts:[{text:sysText()}]},contents,generationConfig:{temperature:1}};
+  const call=(useS,mdl)=>{const body={systemInstruction:{parts:[{text:sysText()}]},contents,generationConfig:{temperature:1}};
     if(useS)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
-    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})};
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})};
   try{
-    let r=await call(needS);
-    if(!r.ok&&needS)r=await call(false);
+    const tries=[[needS,model]];if(bmodel&&bmodel!==model)tries.push([needS,bmodel]);if(needS)tries.push([false,bmodel||model]);
+    let r;for(const [u,m] of tries){r=await call(u,m);if(r.ok)break}
     if(!r.ok){let j={};try{j=await r.json()}catch(e){}throw new Error(j.error&&j.error.message||r.status)}
     const rd=r.body.getReader(),dec=new TextDecoder();let buf='',acc='',spoken=0;
     for(;;){
