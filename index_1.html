@@ -5,6 +5,8 @@
 <title>Victor – पर्सनल AI</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050b14">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://generativelanguage.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://generativelanguage.googleapis.com">
@@ -64,6 +66,7 @@ a{color:var(--cy)}
   <small><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> पर मुफ़्त बनाइए। Key सिर्फ़ आपके फोन में रहती है।</small>
   <label>मॉडल का नाम</label><input id="model">
   <small>अगर "model not found" दिखे तो AI Studio की लिस्ट से नया नाम डालिए।</small>
+  <label>बैकअप मॉडल (मुख्य की सीमा खत्म हो तो)</label><input id="bmodel">
   <label>याद रखने वाली बातें</label>
   <div class="row"><input id="nin" placeholder="कोई बात लिखिए"><button class="go" id="nadd" type="button">+</button></div>
   <div id="nl" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -79,6 +82,11 @@ a{color:var(--cy)}
   <button class="ic" id="cpick" type="button">📇 फोन से संपर्क चुनें</button><small id="cmsg"></small>
   <div class="row"><input id="cn" placeholder="नाम"><input id="cp" placeholder="नंबर" inputmode="tel"><button class="go" id="cadd" type="button">+</button></div>
   <div id="cl" style="display:flex;flex-direction:column;gap:8px"></div>
+  <label>सुरक्षा</label>
+  <small id="lkst"></small>
+  <input id="pc" type="password" placeholder="पासकोड (कम से कम 6 अक्षर या अंक)" autocomplete="off">
+  <div class="row"><button class="ic" id="lkon" type="button">🔒 पासकोड लगाएँ</button><button class="ic" id="lkoff" type="button">🔓 हटाएँ</button></div>
+  <button class="ic" id="wipe" type="button" style="color:#ff8a8a">🗑 सारा डेटा मिटाएँ</button>
   <button class="ic" id="clr" style="margin-top:12px">चैट साफ़ करें</button>
 </section>
 <form id="f">
@@ -87,13 +95,34 @@ a{color:var(--cy)}
   <input id="in" placeholder="Victor से पूछिए…" autocomplete="off">
   <button class="go" type="submit">➤</button>
 </form>
+<div id="lock" style="display:none;position:fixed;inset:0;z-index:9;background:#050b14;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px">
+  <div class="orb"></div><h1>VICTOR</h1>
+  <input id="lpw" type="password" placeholder="पासकोड" autocomplete="off" style="max-width:280px;width:100%;flex:none">
+  <button class="go" id="lgo" type="button" style="width:100%;max-width:280px;height:44px">खोलें</button>
+  <small id="lerr"></small>
+  <button class="ic" id="lwipe" type="button" style="border:0;font-size:12px">पासकोड भूल गए? सारा डेटा मिटाएँ</button>
+</div>
 <script>
 let ttsN=0;
 const REAL_TTS=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
 if(!window.speechSynthesis)window.speechSynthesis={cancel(){},speak(){}};
 if(!window.SpeechSynthesisUtterance)window.SpeechSynthesisUtterance=function(t){this.text=t};
 const $=id=>document.getElementById(id);
-const S={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+/*VAULT_START*/
+let VAULT=null,vkey=null,vsalt='',sealN=0,vt;
+const enc=new TextEncoder();
+const b64=u=>{const a=new Uint8Array(u);let t='';for(let i=0;i<a.length;i+=8192)t+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(t)};
+const ub=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function dk(pass,salt){const m=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(){const n=++sealN;const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},vkey,enc.encode(JSON.stringify(VAULT)));if(n===sealN)localStorage.setItem('v_vault',JSON.stringify({s:vsalt,i:b64(iv),c:b64(ct)}))}
+function saveVault(){clearTimeout(vt);vt=setTimeout(()=>seal().catch(()=>{}),300)}
+async function openVault(pass){const raw=JSON.parse(localStorage.getItem('v_vault'));const k=await dk(pass,ub(raw.s));const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(raw.i)},k,ub(raw.c));return{k,salt:raw.s,data:JSON.parse(new TextDecoder().decode(pt))}}
+async function unlock(pass){const o=await openVault(pass);VAULT=o.data;vkey=o.k;vsalt=o.salt}
+async function enableLock(pass){const salt=crypto.getRandomValues(new Uint8Array(16));vsalt=b64(salt);vkey=await dk(pass,salt);const V={};Object.keys(localStorage).forEach(k=>{if(k.startsWith('v_')&&k!=='v_vault'){try{V[k]=JSON.parse(localStorage.getItem(k))}catch(e){}}});VAULT=V;await seal();Object.keys(V).forEach(k=>localStorage.removeItem(k))}
+async function disableLock(pass){const o=await openVault(pass);Object.keys(VAULT).forEach(k=>localStorage.setItem(k,JSON.stringify(VAULT[k])));localStorage.removeItem('v_vault');VAULT=null;vkey=null;clearTimeout(vt)}
+const S={get(k,d){try{if(VAULT)return k in VAULT?VAULT[k]:d;const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{if(VAULT){VAULT[k]=v;saveVault();return}localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+/*VAULT_END*/
+function boot(){
 let notes=S.get('v_notes',[]),uname=S.get('v_name','Boss'),key=S.get('v_key',''),model=S.get('v_model','gemini-2.5-flash'),
     voiceOn=S.get('v_voice',true),lang=S.get('v_lang','hi-IN'),hist=S.get('v_hist',[]),busy=false;
 const orb=$('orb');
@@ -129,7 +158,7 @@ $('cpick').onclick=async()=>{try{const r=await navigator.contacts.select(['name'
 let startMic=()=>{},conv=false,pendImg=null,todos=S.get('v_todos',[]),mode=S.get('v_mode','normal'),search=S.get('v_search',true);
 function setConv(v){conv=v;$('conv').classList.toggle('on',v)}
 $('conv').onclick=()=>{setConv(!conv);if(conv)startMic()};
-$('rate').value=S.get('v_rate',1);$('rate').oninput=e=>S.set('v_rate',parseFloat(e.target.value));$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;S.set('v_mode',mode)};
+$('rate').value=S.get('v_rate',1);$('rate').oninput=e=>S.set('v_rate',parseFloat(e.target.value));let bmodel=S.get('v_bmodel','gemini-3.5-flash-lite');$('bmodel').value=bmodel;$('bmodel').oninput=e=>{bmodel=e.target.value.trim();S.set('v_bmodel',bmodel)};$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;S.set('v_mode',mode)};
 $('srch').checked=search;$('srch').onchange=e=>{search=e.target.checked;S.set('v_search',search)};
 function drawTodos(){const b=$('tl');b.textContent='';todos.forEach((t,i)=>{const d=document.createElement('div');d.className='note';const k=document.createElement('button');k.textContent=t.d?'☑':'☐';k.onclick=()=>{t.d=!t.d;S.set('v_todos',todos);drawTodos()};const sp=document.createElement('span');sp.textContent=t.t;if(t.d)sp.style.textDecoration='line-through';const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','हटाएँ');x.onclick=()=>{todos.splice(i,1);S.set('v_todos',todos);drawTodos()};d.append(k,sp,x);b.append(d)})}
 $('tadd').onclick=()=>{const v=$('tin').value.trim();if(!v)return;todos.push({t:v,d:false});S.set('v_todos',todos);$('tin').value='';drawTodos()};
@@ -171,25 +200,39 @@ function run(a,bub){
 }
 function parseOut(raw){try{return JSON.parse(raw)}catch(e){}const m=raw.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(e){}}return null}
 function sayPart(acc){const m=acc.match(/"say"\s*:\s*"/);if(!m)return acc.includes('{')?null:acc;let i=m.index+m[0].length,o='';while(i<acc.length){const c=acc[i];if(c==='\\'){const n=acc[i+1];if(n===undefined)break;if(n==='u'){const h=acc.slice(i+2,i+6);if(h.length<4)break;o+=String.fromCharCode(parseInt(h,16));i+=6;continue}o+=n==='n'?'\n':n==='t'?'\t':n;i+=2;continue}if(c==='"')return o;o+=c;i++}return o}
+const SENS=/(?:\b(?:\d[ -]?){13,19}\b)|(?:\b\d{4}\s?\d{4}\s?\d{4}\b)|(?:(?:otp|cvv|password|पासवर्ड|ओटीपी|pin)\D{0,20}\d{3,})/i;
 const NEEDS=/आज|अभी|ताज़ा|ताजा|खबर|न्यूज|मौसम|स्कोर|भाव|कीमत|रेट|लाइव|कौन जीता|latest|today|news|weather|score|price|current|live|result/i;
+const ALIAS={instagram:['instagram','insta','इंस्टाग्राम','इंस्टा'],youtube:['youtube','यूट्यूब'],whatsapp:['whatsapp','व्हाट्सएप','वॉट्सऐप','व्हाट्सऐप','वाट्सएप','वॉट्सएप'],facebook:['facebook','फेसबुक'],telegram:['telegram','टेलीग्राम'],spotify:['spotify','स्पॉटिफाई'],snapchat:['snapchat','स्नैपचैट'],gmail:['gmail','जीमेल'],maps:['maps','google maps','मैप्स','गूगल मैप्स'],bgmi:['bgmi','बीजीएमआई'],netflix:['netflix','नेटफ्लिक्स'],amazon:['amazon','अमेज़न','अमेजन'],flipkart:['flipkart','फ्लिपकार्ट'],linkedin:['linkedin','लिंक्डइन'],x:['twitter','ट्विटर']};
+function localCmd(t){
+  t=t.trim().replace(/[।.!?]+$/,'');const l=t.toLowerCase();
+  let m=l.match(/^(?:open|ओपन|खोलो)\s+(.+)$/)||l.match(/^(.+?)\s+(?:open|ओपन|खोलो|खोलिए|खोलिये|खोल दो|चालू करो|चलाओ|ओपन करो|open करो)$/);
+  if(m){const n=m[1].trim().replace(/\s*(ऐप|app)$/,'');for(const k in ALIAS)if(ALIAS[k].includes(n))return{say:'ठीक है, '+k+' खोल रहा हूँ।',action:{type:'app',name:k}}}
+  const tm=l.match(/(\d+)\s*(मिनट|minutes?|mins?|सेकंड|seconds?|secs?|घंटे|घंटा|hours?)/);
+  if(tm&&/टाइमर|timer/.test(l)){const n=+tm[1],u=tm[2];const sec=/मिनट|min/.test(u)?n*60:/सेकंड|sec/.test(u)?n:n*3600;return{say:'ठीक है, '+n+' '+u+' का टाइमर लगा दिया।',action:{type:'timer',seconds:sec}}}
+  m=l.match(/^(?:youtube|यूट्यूब)\s*(?:पर|पे|on)?\s+(.+?)\s*(?:चलाओ|खोजो|सर्च करो|search|play|लगाओ|दिखाओ)$/);
+  if(m)return{say:'ठीक है, YouTube पर खोज रहा हूँ।',action:{type:'youtube',q:m[1]}};
+  return null}
 async function ask(text){
   text=text.trim();const img=pendImg;
   if((!text&&!img)||busy)return;
   if(!key){add('a','पहले सेटिंग में अपनी Gemini API Key डालिए, Boss।');return}
   if(!text)text='इस फोटो में क्या है? बताइए।';
   clearImg();busy=true;speechSynthesis.cancel();ttsN=0;
+  if(SENS.test(text)){if(/^फिर भी भेजो\s*:/.test(text))text=text.replace(/^फिर भी भेजो\s*:\s*/,'');else{add('a','🛡 इसमें कार्ड, OTP, पासवर्ड या पहचान-नंबर जैसी निजी जानकारी लग रही है। इसे Google को भेजना सुरक्षित नहीं, इसलिए रोक दिया। फिर भी भेजना हो तो शुरुआत में "फिर भी भेजो:" लिखिए।');busy=false;return}}
   const shown=(img?'📷 ':'')+text;
   add('user',shown);hist.push({role:'user',text:shown});
+  const lc=img?null:localCmd(text);
+  if(lc){const b2=add('a',lc.say);hist.push({role:'assistant',text:lc.say});S.set('v_hist',hist.slice(-40));speak(lc.say);run(lc.action,b2);busy=false;if(conv&&(!voiceOn||!REAL_TTS))setTimeout(startMic,600);return}
   const b=add('a','…');state('think','सोच रहा हूँ…');
   const contents=hist.slice(-12).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]}));
   if(img)contents[contents.length-1].parts.push({inlineData:{mimeType:'image/jpeg',data:img}});
   const needS=search&&NEEDS.test(text);
-  const call=useS=>{const body={systemInstruction:{parts:[{text:sysText()}]},contents,generationConfig:{temperature:1}};
+  const call=(useS,mdl)=>{const body={systemInstruction:{parts:[{text:sysText()}]},contents,generationConfig:{temperature:1}};
     if(useS)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
-    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})};
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})};
   try{
-    let r=await call(needS);
-    if(!r.ok&&needS)r=await call(false);
+    const tries=[[needS,model]];if(bmodel&&bmodel!==model)tries.push([needS,bmodel]);if(needS)tries.push([false,bmodel||model]);
+    let r;for(const [u,m] of tries){r=await call(u,m);if(r.ok)break}
     if(!r.ok){let j={};try{j=await r.json()}catch(e){}throw new Error(j.error&&j.error.message||r.status)}
     const rd=r.body.getReader(),dec=new TextDecoder();let buf='',acc='',spoken=0;
     for(;;){
@@ -231,6 +274,25 @@ if(SR){
   $('mic').onclick=()=>{if(listening){setConv(false);rec.stop()}else startMic()};
 }else{$('lang').hidden=true;$('conv').hidden=true}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+const cOK=!!(window.crypto&&crypto.subtle);
+function lkUpd(){$('lkst').textContent=VAULT?'🔒 पासकोड चालू: Key, चैट, नोट्स और संपर्क फोन में कूट-भाषा (encrypted) में रखे हैं।':'🔓 पासकोड बंद: डेटा फोन में सादे रूप में है। पासकोड लगाना बेहतर है।'}
+$('lkon').onclick=async()=>{const pw=$('pc').value,m=$('lkst');if(!cOK){m.textContent='इस ब्राउज़र में यह सुविधा नहीं है।';return}if(VAULT){m.textContent='पासकोड पहले से चालू है।';return}if(pw.length<6){m.textContent='पासकोड कम से कम 6 अक्षर या अंक का रखिए।';return}m.textContent='लगा रहा हूँ…';try{await enableLock(pw);$('pc').value='';lkUpd()}catch(e){m.textContent='पासकोड नहीं लग पाया।'}};
+$('lkoff').onclick=async()=>{if(!VAULT)return;try{await disableLock($('pc').value);$('pc').value='';lkUpd()}catch(e){$('lkst').textContent='गलत पासकोड।'}};
+let wp=0;$('wipe').onclick=()=>{if(!wp){wp=1;$('wipe').textContent='पक्का? फिर दबाइए';setTimeout(()=>{wp=0;$('wipe').textContent='🗑 सारा डेटा मिटाएँ'},4000);return}wipeAll()};
+function wipeAll(){Object.keys(localStorage).filter(k=>k.startsWith('v_')).forEach(k=>localStorage.removeItem(k));location.reload()}
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();if(VAULT)seal().catch(()=>{})}else if(VAULT&&hiddenAt&&Date.now()-hiddenAt>60000)location.reload()});
+(function start(){
+  if(!localStorage.getItem('v_vault')){boot();lkUpd();return}
+  $('lock').style.display='flex';let fails=0;
+  const go=async()=>{$('lgo').disabled=true;$('lerr').textContent='';
+    try{if(!cOK)throw 0;await unlock($('lpw').value);$('lpw').value='';$('lock').style.display='none';boot();lkUpd()}
+    catch(e){fails++;const w=fails>2?Math.min(fails*2,30):0;$('lerr').textContent='गलत पासकोड'+(w?'। '+w+' सेकंड रुकिए':'');await new Promise(r=>setTimeout(r,w*1000))}
+    $('lgo').disabled=false};
+  $('lgo').onclick=go;$('lpw').onkeydown=e=>{if(e.key==='Enter')go()};
+  let lw=0;$('lwipe').onclick=()=>{if(!lw){lw=1;$('lwipe').textContent='पक्का? सब मिट जाएगा, फिर दबाइए';return}wipeAll()};
+})();
 </script>
 </body>
 </html>
