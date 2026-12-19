@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>Victor – पर्सनल AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050b14">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://generativelanguage.googleapis.com">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--bg:#050b14;--panel:#0b1626;--line:#173049;--text:#d8ecf7;--dim:#7d99ad;--cy:#4fd8ff;--am:#ffb347;--me:#10304a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Noto Sans Devanagari",sans-serif;display:flex;flex-direction:column;max-width:720px;margin-inline:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+h1{font-size:16px;margin:0;letter-spacing:.04em}
+#st{font-size:13px;color:var(--dim)}
+.sp{flex:1}
+.tabs{display:flex;gap:4px}
+.tabs button,.ic{background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;cursor:pointer}
+.tabs button.on{color:var(--cy);border-color:var(--cy)}
+.orb{width:44px;height:44px;border-radius:50%;flex:none;border:2px solid var(--cy);box-shadow:0 0 18px #4fd8ff55,inset 0 0 14px #4fd8ff55;background:radial-gradient(circle,#dffaff 0 14%,#4fd8ff 15% 30%,transparent 31%),conic-gradient(#4fd8ff33,#4fd8ff00 25%,#4fd8ff33 50%,#4fd8ff00 75%,#4fd8ff33)}
+.orb.listen{border-color:var(--am);box-shadow:0 0 26px #ffb347aa;animation:p 1s infinite alternate}
+.orb.think{animation:s 1.2s linear infinite}
+.orb.talk{animation:p .5s infinite alternate}
+@keyframes p{to{transform:scale(1.12)}}@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.orb{animation:none!important}}
+main{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{align-self:flex-end;background:var(--me)}.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.empty{color:var(--dim);text-align:center;margin:auto;padding:20px}
+form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+input{flex:1;min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+input:focus,button:focus-visible{outline:2px solid var(--cy);outline-offset:1px}
+.mic,.go{width:42px;border-radius:10px;border:1px solid var(--cy);background:none;color:var(--cy);font-size:18px;cursor:pointer}
+.mic.on{background:var(--am);border-color:var(--am);color:#000}
+.go{background:var(--cy);color:#001018;font-weight:700}
+#set{display:none;flex:1;overflow-y:auto;padding:16px;flex-direction:column;gap:8px}
+label{font-size:13px;color:var(--dim);margin-top:6px}
+.row{display:flex;gap:8px}
+.note{display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.note span{flex:1;overflow-wrap:anywhere}.note button{background:none;border:0;color:var(--dim);cursor:pointer}
+small{color:var(--dim)}
+select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+.act{display:inline-block;margin-top:8px;padding:6px 12px;border:1px solid var(--cy);border-radius:8px;color:var(--cy);text-decoration:none}
+a{color:var(--cy)}
+</style>
+</head>
+<body>
+<header>
+  <div class="orb" id="orb"></div>
+  <div><h1>VICTOR</h1><div id="st">तैयार</div></div>
+  <div class="sp"></div>
+  <button class="ic" id="spk" aria-label="आवाज़ में जवाब">🔊</button>
+  <button class="ic" id="lang" aria-label="बोलने की भाषा">हिं</button>
+  <div class="tabs"><button id="t1" class="on">चैट</button><button id="t2">सेटिंग</button></div>
+</header>
+<main id="chat"><div class="empty" id="empty">नमस्ते Boss! मैं Victor हूँ।<br>पहले <b>सेटिंग</b> में अपनी फ्री API Key डालिए।</div></main>
+<section id="set">
+  <label>आपका नाम</label><input id="name">
+  <label>Gemini API Key (फ्री)</label><input id="key" type="password" placeholder="AIza…" autocomplete="off">
+  <small><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> पर मुफ़्त बनाइए। Key सिर्फ़ आपके फोन में रहती है।</small>
+  <label>मॉडल का नाम</label><input id="model">
+  <small>अगर "model not found" दिखे तो AI Studio की लिस्ट से नया नाम डालिए।</small>
+  <label>याद रखने वाली बातें</label>
+  <div class="row"><input id="nin" placeholder="कोई बात लिखिए"><button class="go" id="nadd" type="button">+</button></div>
+  <div id="nl" style="display:flex;flex-direction:column;gap:8px"></div>
+  <label>बोलने की रफ़्तार</label>
+  <input type="range" id="rate" min="0.8" max="1.3" step="0.05" style="padding:0">
+  <label>Victor का मोड</label>
+  <select id="mode"><option value="normal">सामान्य</option><option value="teacher">टीचर</option><option value="coach">कोच</option><option value="english">English स्पीकिंग पार्टनर</option><option value="interview">इंटरव्यू प्रैक्टिस</option><option value="code">कोडिंग हेल्पर</option></select>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="srch" style="flex:none;width:auto"> इंटरनेट से ताज़ा जानकारी (खबर, मौसम, स्कोर)</label>
+  <label>काम की लिस्ट</label>
+  <div class="row"><input id="tin" placeholder="नया काम"><button class="go" id="tadd" type="button">+</button></div>
+  <div id="tl" style="display:flex;flex-direction:column;gap:8px"></div>
+  <label>संपर्क (कॉल और WhatsApp के लिए)</label>
+  <button class="ic" id="cpick" type="button">📇 फोन से संपर्क चुनें</button><small id="cmsg"></small>
+  <div class="row"><input id="cn" placeholder="नाम"><input id="cp" placeholder="नंबर" inputmode="tel"><button class="go" id="cadd" type="button">+</button></div>
+  <div id="cl" style="display:flex;flex-direction:column;gap:8px"></div>
+  <button class="ic" id="clr" style="margin-top:12px">चैट साफ़ करें</button>
+</section>
+<form id="f">
+  <button class="mic" id="mic" type="button" aria-label="बोलिए" hidden>🎤</button>
+  <button class="mic" id="cam" type="button" aria-label="फोटो भेजें">📷</button><button class="mic" id="conv" type="button" aria-label="लगातार बातचीत">🔁</button><input type="file" id="file" accept="image/*" hidden>
+  <input id="in" placeholder="Victor से पूछिए…" autocomplete="off">
+  <button class="go" type="submit">➤</button>
+</form>
+<script>
+let ttsN=0;
+const REAL_TTS=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
+if(!window.speechSynthesis)window.speechSynthesis={cancel(){},speak(){}};
+if(!window.SpeechSynthesisUtterance)window.SpeechSynthesisUtterance=function(t){this.text=t};
+const $=id=>document.getElementById(id);
+const S={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let notes=S.get('v_notes',[]),uname=S.get('v_name','Boss'),key=S.get('v_key',''),model=S.get('v_model','gemini-2.5-flash'),
+    voiceOn=S.get('v_voice',true),lang=S.get('v_lang','hi-IN'),hist=S.get('v_hist',[]),busy=false;
+const orb=$('orb');
+const state=(c,t)=>{orb.className='orb '+c;$('st').textContent=t};
+// settings
+$('name').value=uname;$('key').value=key;$('model').value=model;
+$('name').oninput=e=>{uname=e.target.value.trim();S.set('v_name',uname)};
+$('key').oninput=e=>{key=e.target.value.trim();S.set('v_key',key)};
+$('model').oninput=e=>{model=e.target.value.trim();S.set('v_model',model)};
+function drawNotes(){const b=$('nl');b.textContent='';notes.forEach((n,i)=>{const d=document.createElement('div');d.className='note';
+  const s=document.createElement('span');s.textContent=n;const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','हटाएँ');
+  x.onclick=()=>{notes.splice(i,1);S.set('v_notes',notes);drawNotes()};d.append(s,x);b.append(d)})}
+$('nadd').onclick=()=>{const v=$('nin').value.trim();if(!v)return;notes.push(v);S.set('v_notes',notes);$('nin').value='';drawNotes()};
+$('nin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('nadd').click()}};
+drawNotes();
+function tab(c){$('chat').style.display=c?'flex':'none';$('f').style.display=c?'flex':'none';$('set').style.display=c?'none':'flex';$('t1').classList.toggle('on',c);$('t2').classList.toggle('on',!c)}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(0);
+$('clr').onclick=()=>{hist=[];S.set('v_hist',hist);$('chat').textContent='';tab(1)};
+// voice out
+const updS=()=>{$('spk').textContent=voiceOn?'🔊':'🔇'};updS();
+$('spk').onclick=()=>{voiceOn=!voiceOn;S.set('v_voice',voiceOn);updS();if(!voiceOn)speechSynthesis.cancel()};
+function speak(t,q){if(!voiceOn||!('speechSynthesis' in window))return;if(!q){speechSynthesis.cancel();ttsN=0}
+  const u=new SpeechSynthesisUtterance(t.replace(/[*#_`]/g,'').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,''));u.lang=/[\u0900-\u097F]/.test(t)?'hi-IN':'en-IN';u.rate=S.get('v_rate',1);try{const vs=speechSynthesis.getVoices(),L=x=>x.lang.replace('_','-');const v=vs.find(x=>L(x)===u.lang&&/google|neural|natural/i.test(x.name))||vs.find(x=>L(x)===u.lang)||vs.find(x=>L(x).toLowerCase().startsWith(u.lang.slice(0,2)));if(v)u.voice=v}catch(e){}
+  u.onstart=()=>state('talk','बोल रहा हूँ…');ttsN++;u.onend=()=>{if(--ttsN>0)return;ttsN=0;state('','तैयार');if(conv)setTimeout(startMic,400)};speechSynthesis.speak(u)}
+// chat
+function add(r,t){const e=$('empty');if(e)e.remove();const d=document.createElement('div');d.className='m '+(r==='user'?'u':'a');d.textContent=t;$('chat').append(d);$('chat').scrollTop=1e9;return d}
+hist.forEach(m=>add(m.role,m.text));
+let contacts=S.get('v_contacts',[]);
+function drawContacts(){const b=$('cl');b.textContent='';contacts.forEach((c,i)=>{const d=document.createElement('div');d.className='note';const t=document.createElement('span');t.textContent=c.n+' – '+c.p;const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','हटाएँ');x.onclick=()=>{contacts.splice(i,1);S.set('v_contacts',contacts);drawContacts()};d.append(t,x);b.append(d)})}
+$('cadd').onclick=()=>{const n=$('cn').value.trim(),p=$('cp').value.replace(/[^\d+]/g,'');if(!n||p.replace(/\D/g,'').length<7)return;contacts.push({n,p});S.set('v_contacts',contacts);$('cn').value='';$('cp').value='';drawContacts()};
+drawContacts();
+$('cpick').onclick=async()=>{try{const r=await navigator.contacts.select(['name','tel'],{multiple:true});let n=0;r.forEach(c=>{const nm=((c.name&&c.name[0])||'').trim(),tl=((c.tel&&c.tel[0])||'').replace(/[^\d+]/g,'');if(nm&&tl.replace(/\D/g,'').length>=7&&!contacts.some(x=>x.n===nm)){contacts.push({n:nm,p:tl});n++}});S.set('v_contacts',contacts);drawContacts();$('cmsg').textContent=n+' संपर्क जुड़े'}catch(e){$('cmsg').textContent='फोन से संपर्क चुनना इस ब्राउज़र में नहीं चला। नंबर हाथ से जोड़िए।'}};
+let startMic=()=>{},conv=false,pendImg=null,todos=S.get('v_todos',[]),mode=S.get('v_mode','normal'),search=S.get('v_search',true);
+function setConv(v){conv=v;$('conv').classList.toggle('on',v)}
+$('conv').onclick=()=>{setConv(!conv);if(conv)startMic()};
+$('rate').value=S.get('v_rate',1);$('rate').oninput=e=>S.set('v_rate',parseFloat(e.target.value));$('mode').value=mode;$('mode').onchange=e=>{mode=e.target.value;S.set('v_mode',mode)};
+$('srch').checked=search;$('srch').onchange=e=>{search=e.target.checked;S.set('v_search',search)};
+function drawTodos(){const b=$('tl');b.textContent='';todos.forEach((t,i)=>{const d=document.createElement('div');d.className='note';const k=document.createElement('button');k.textContent=t.d?'☑':'☐';k.onclick=()=>{t.d=!t.d;S.set('v_todos',todos);drawTodos()};const sp=document.createElement('span');sp.textContent=t.t;if(t.d)sp.style.textDecoration='line-through';const x=document.createElement('button');x.textContent='✕';x.setAttribute('aria-label','हटाएँ');x.onclick=()=>{todos.splice(i,1);S.set('v_todos',todos);drawTodos()};d.append(k,sp,x);b.append(d)})}
+$('tadd').onclick=()=>{const v=$('tin').value.trim();if(!v)return;todos.push({t:v,d:false});S.set('v_todos',todos);$('tin').value='';drawTodos()};
+drawTodos();
+function readImg(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1024/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8).split(',')[1])};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(f)})}
+function clearImg(){pendImg=null;$('cam').classList.remove('on');$('cam').textContent='📷'}
+$('cam').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{pendImg=await readImg(f);$('cam').classList.add('on');$('cam').textContent='✅'}catch(x){add('a','फोटो पढ़ नहीं पाया, दूसरी फोटो चुनिए।')}};
+const PERSONA={normal:'',teacher:'Act as a patient teacher: explain simply with a short example, then ask one quick question to check understanding. ',coach:'Act as a motivating life and fitness coach: practical, short and encouraging. ',english:'Act as a spoken English practice partner: always reply in simple English and, in one line, gently correct the user\u2019s mistakes. ',interview:'Act as an interviewer: ask one interview question at a time and give brief feedback on each answer. ',code:'Act as a coding helper: give short, clear and correct code help. '};
+const HUMAN='Talk like a close, smart friend, not like a customer-service bot. Use natural everyday Hinglish or the user\u2019s language, short sentences and small natural reactions (like "अरे वाह", "हम्म", "अच्छा"), without overdoing it. Notice the user\u2019s mood: if they sound stressed or sad, respond with warmth first and advice after; if they are excited, share it. Keep casual replies to 1 to 3 sentences, but when they ask you to explain, plan or solve something, give a fuller, well-organised answer that still sounds natural when spoken. Give the direct answer first, then a short reason. Be accurate and think carefully on hard questions (maths, code, facts); if unsure, say so plainly instead of guessing. Share a clear opinion when asked to decide, with reasons. Ask at most one short follow-up question, only when it helps. Never use stiff phrases like "As an AI language model". You are an AI: if the user sincerely asks whether you are human, say honestly that you are an AI, and do not claim human experiences like eating or sleeping. ';
+const sysText=()=>'You are Victor, a warm, witty personal AI assistant on the user\u2019s phone, like Jarvis from Iron Man. Address the user as '+(uname||'Boss')+'. Reply in the language the user writes in (Hindi, English or Hinglish), no markdown, no emojis, written to be spoken aloud. '+HUMAN+(PERSONA[mode]||'')
++'Now it is '+new Date().toLocaleString('en-IN',{dateStyle:'full',timeStyle:'short'})+'. '
++'Output ONLY a JSON object: {"say":"what you speak","action":null or one action,"remember":["optional short facts"]}. Actions: {"type":"youtube","q":"..."}, {"type":"google","q":"..."}, {"type":"maps","q":"place"}, {"type":"call","contact":"saved name or digits"}, {"type":"whatsapp","contact":"saved name or digits","text":"message"}, {"type":"note","text":"..."}, {"type":"todo_add","text":"task"}, {"type":"todo_done","text":"words of the task"}, {"type":"timer","seconds":number}, {"type":"app","name":"instagram, youtube, whatsapp, facebook, x, telegram, spotify, snapchat, linkedin, gmail, maps, amazon, flipkart, netflix, bgmi, or another app name","package":"Android package name, only when the app is not in that list and you are sure of it"}. To download or install an app use {"type":"playstore","q":"app name","package":"Android package only if you are sure"}; tell the user they must tap Install themselves and should check the developer name. To uninstall or delete an app, use the same playstore action with its package and tell the user to tap Uninstall themselves (long-pressing the app icon also works); you can never delete apps yourself. You can only open apps, never tap, scroll, like or post inside them. '
++'Use an action only when the user clearly gives a command, otherwise action is null. For call the contact must be exactly a saved name or a phone number; if not saved, set action null and ask them to add the contact in Settings. For whatsapp use the saved name or a number, or an empty contact string when the person is not saved (the user will pick them inside WhatsApp). Write a whatsapp message in the user\u2019s own voice. '
++'Put a lasting personal fact or preference the user reveals (family, work, likes, goals) in remember as a short sentence. Never remember passwords, bank, card or ID details. '
++'If the user says good morning or asks for a briefing, give a short briefing: date, their pending tasks, relevant notes and one encouraging line. If a photo is attached, describe or answer about it. '
++'Saved contacts: '+(contacts.length?contacts.slice(0,150).map(c=>c.n).join(', '):'none')+'. '
++'Pending tasks: '+(todos.filter(t=>!t.d).map(t=>t.t).join(' | ')||'none')+'. '
++(notes.length?'Things to remember about the user: '+notes.join(' | ')+'.':'');
+function num(c){c=String(c||'').toLowerCase();const f=contacts.find(x=>x.n.toLowerCase()===c)||contacts.find(x=>c&&x.n.toLowerCase().includes(c));const p=f?f.p:c.replace(/[^\d+]/g,'');return p.replace(/\D/g,'').length<7?null:p}
+function run(a,bub){
+  if(!a||!a.type)return;
+  const q=encodeURIComponent(a.q||'');let url='',label='';
+  if(a.type==='youtube'){url='https://www.youtube.com/results?search_query='+q;label='▶ YouTube खोलें'}
+  else if(a.type==='google'){url='https://www.google.com/search?q='+q;label='🔎 Google खोलें'}
+  else if(a.type==='maps'){url='https://www.google.com/maps/search/?api=1&query='+q;label='🗺 Maps खोलें'}
+  else if(a.type==='call'){const p=num(a.contact);if(!p){bub.textContent+='\n(सेटिंग में इनका नंबर जोड़िए)';return}url='tel:'+p;label='📞 कॉल करें'}
+  else if(a.type==='whatsapp'){const p=num(a.contact);const tx=encodeURIComponent(a.text||'');if(p){let d=p.replace(/\D/g,'');if(d.length===10)d='91'+d;url='https://wa.me/'+d+'?text='+tx;label='💬 WhatsApp खोलें (Send आप दबाएँगे)'}else{url='https://wa.me/?text='+tx;label='💬 WhatsApp में दोस्त चुनें'}}
+  else if(a.type==='todo_add'&&a.text){todos.push({t:String(a.text),d:false});S.set('v_todos',todos);drawTodos();return}
+  else if(a.type==='todo_done'&&a.text){const k=String(a.text).toLowerCase();const f=todos.find(x=>!x.d&&x.t.toLowerCase().includes(k));if(f){f.d=true;S.set('v_todos',todos);drawTodos()}return}
+  else if(a.type==='app'){const APPS={instagram:'https://www.instagram.com/',youtube:'https://www.youtube.com/',whatsapp:'https://wa.me/',facebook:'https://www.facebook.com/',x:'https://x.com/',twitter:'https://x.com/',telegram:'https://t.me/',spotify:'https://open.spotify.com/',snapchat:'https://www.snapchat.com/',linkedin:'https://www.linkedin.com/',gmail:'https://mail.google.com/',maps:'https://www.google.com/maps',amazon:'https://www.amazon.in/',flipkart:'https://www.flipkart.com/',netflix:'https://www.netflix.com/',bgmi:'intent:#Intent;package=com.pubg.imobile;end'};const k=String(a.name||'').toLowerCase().trim();url=APPS[k]||(a.package?'intent:#Intent;package='+String(a.package).replace(/[^\w.]/g,'')+';end':'');if(!url)return;label='📲 '+(a.name||'ऐप')+' खोलें'}
+  else if(a.type==='playstore'){const pk=String(a.package||'').replace(/[^\w.]/g,'');url=pk?'https://play.google.com/store/apps/details?id='+pk:'https://play.google.com/store/search?c=apps&q='+q;label='⬇ Play Store में खोलें'}
+  else if(a.type==='note'&&a.text){notes.push(String(a.text));S.set('v_notes',notes);drawNotes();return}
+  else if(a.type==='timer'&&a.seconds>0){const sec=Math.min(Number(a.seconds),86400);setTimeout(()=>{const m='⏰ टाइमर पूरा हुआ, Boss!';add('a',m);speak(m);try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}},sec*1000);return}
+  else return;
+  const l=document.createElement('a');l.href=url;l.textContent=label;l.className='act';if(url.startsWith('http')){l.target='_blank';l.rel='noopener'}
+  bub.append(document.createElement('br'),l);$('chat').scrollTop=1e9;
+  setTimeout(()=>{try{location.href=url}catch(e){}},1500);
+}
+function parseOut(raw){try{return JSON.parse(raw)}catch(e){}const m=raw.match(/\{[\s\S]*\}/);if(m){try{return JSON.parse(m[0])}catch(e){}}return null}
+function sayPart(acc){const m=acc.match(/"say"\s*:\s*"/);if(!m)return acc.includes('{')?null:acc;let i=m.index+m[0].length,o='';while(i<acc.length){const c=acc[i];if(c==='\\'){const n=acc[i+1];if(n===undefined)break;if(n==='u'){const h=acc.slice(i+2,i+6);if(h.length<4)break;o+=String.fromCharCode(parseInt(h,16));i+=6;continue}o+=n==='n'?'\n':n==='t'?'\t':n;i+=2;continue}if(c==='"')return o;o+=c;i++}return o}
+const NEEDS=/आज|अभी|ताज़ा|ताजा|खबर|न्यूज|मौसम|स्कोर|भाव|कीमत|रेट|लाइव|कौन जीता|latest|today|news|weather|score|price|current|live|result/i;
+async function ask(text){
+  text=text.trim();const img=pendImg;
+  if((!text&&!img)||busy)return;
+  if(!key){add('a','पहले सेटिंग में अपनी Gemini API Key डालिए, Boss।');return}
+  if(!text)text='इस फोटो में क्या है? बताइए।';
+  clearImg();busy=true;speechSynthesis.cancel();ttsN=0;
+  const shown=(img?'📷 ':'')+text;
+  add('user',shown);hist.push({role:'user',text:shown});
+  const b=add('a','…');state('think','सोच रहा हूँ…');
+  const contents=hist.slice(-12).map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]}));
+  if(img)contents[contents.length-1].parts.push({inlineData:{mimeType:'image/jpeg',data:img}});
+  const needS=search&&NEEDS.test(text);
+  const call=useS=>{const body={systemInstruction:{parts:[{text:sysText()}]},contents,generationConfig:{temperature:1}};
+    if(useS)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)})};
+  try{
+    let r=await call(needS);
+    if(!r.ok&&needS)r=await call(false);
+    if(!r.ok){let j={};try{j=await r.json()}catch(e){}throw new Error(j.error&&j.error.message||r.status)}
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='',acc='',spoken=0;
+    for(;;){
+      const {done,value}=await rd.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});let k;
+      while((k=buf.indexOf('\n'))>=0){
+        const line=buf.slice(0,k).trim();buf=buf.slice(k+1);
+        if(!line.startsWith('data:'))continue;
+        try{const d=JSON.parse(line.slice(5));const ps=d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts;if(ps)acc+=ps.map(x=>x.text||'').join('')}catch(e){}
+      }
+      const sp=sayPart(acc);
+      if(sp!=null){b.textContent=sp||'…';$('chat').scrollTop=1e9;
+        if(voiceOn&&REAL_TTS){const re=/[\s\S]*?(?:[।!?\n]+|\.(?=\s))/g;re.lastIndex=spoken;let m;while((m=re.exec(sp))){speak(m[0],true);spoken=re.lastIndex}}}
+    }
+    const o=parseOut(acc);
+    const say=o?(o.say||'ठीक है।'):(acc||'जवाब खाली आया, फिर पूछिए।');
+    let extra='';
+    if(o&&Array.isArray(o.remember)){const nw=[];o.remember.forEach(x=>{x=String(x).trim();if(x&&x.length<150&&!notes.includes(x)){notes.push(x);nw.push(x)}});if(nw.length){notes=notes.slice(-50);S.set('v_notes',notes);drawNotes();extra='\n🧠 याद रखा: '+nw.join(', ')}}
+    b.textContent=say+extra;hist.push({role:'assistant',text:say});S.set('v_hist',hist.slice(-40));
+    if(voiceOn&&REAL_TTS){const rest=say.slice(spoken);if(rest.trim())speak(rest,true)}
+    if(!ttsN)state('','तैयार');
+    run(o?o.action:null,b);
+    if(conv&&!ttsN)setTimeout(startMic,500);
+  }catch(e){hist.pop();setConv(false);b.textContent='गड़बड़ हुई: '+(e.message||e)+'\nKey, मॉडल का नाम और इंटरनेट चेक कीजिए।';state('','तैयार')}
+  busy=false;
+}
+$('f').onsubmit=e=>{e.preventDefault();const v=$('in').value;$('in').value='';ask(v)};
+// voice in
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('lang').textContent=lang==='hi-IN'?'हिं':'EN';
+$('lang').onclick=()=>{lang=lang==='hi-IN'?'en-IN':'hi-IN';S.set('v_lang',lang);$('lang').textContent=lang==='hi-IN'?'हिं':'EN'};
+if(SR){
+  $('mic').hidden=false;const rec=new SR();rec.interimResults=true;let listening=false,final='';
+  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;final=t;$('in').value=t};
+  rec.onstart=()=>{listening=true;$('mic').classList.add('on');state('listen','सुन रहा हूँ…')};
+  rec.onend=()=>{listening=false;$('mic').classList.remove('on');const v=final.trim();final='';$('in').value='';if(v)ask(v);else if(!busy)state('','तैयार')};
+  rec.onerror=e=>{setConv(false);const m={'not-allowed':'माइक की अनुमति बंद है। Chrome में ऊपर पता-पट्टी के बाएँ आइकन से Permissions में Microphone को Allow कीजिए।','service-not-allowed':'इस ब्राउज़र में बोलकर लिखना बंद है। Chrome में खोलिए।','no-speech':'कुछ सुनाई नहीं दिया, फिर 🎤 दबाकर बोलिए।','network':'बोलकर लिखने के लिए इंटरनेट चाहिए।','audio-capture':'माइक नहीं मिला।','language-not-supported':'यह भाषा सपोर्ट नहीं है, हिं/EN बदलकर देखिए।'};if(e.error!=='aborted')add('a',m[e.error]||('माइक एरर: '+e.error))};
+  startMic=()=>{if(listening||busy)return;speechSynthesis.cancel();rec.lang=lang;final='';state('listen','माइक चालू हो रहा है…');try{rec.start()}catch(e){setConv(false);add('a','माइक शुरू नहीं हुआ: '+(e.message||e));state('','तैयार')}};
+  $('mic').onclick=()=>{if(listening){setConv(false);rec.stop()}else startMic()};
+}else{$('lang').hidden=true;$('conv').hidden=true}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
